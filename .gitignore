@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+private/
+context/private/
+*.local.md
+*.local.json
+*.local.toml
+.DS_Store
