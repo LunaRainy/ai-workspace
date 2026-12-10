@@ -10,3 +10,17 @@ context/private/
 *.local.json
 *.local.toml
 .DS_Store
+
+# Never commit exports or live personal memory
+.dsh/
+.ai-workspace/
+exports/
+conversations*.json
+chat.html
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.zip

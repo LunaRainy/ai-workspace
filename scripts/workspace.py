@@ -66,8 +66,10 @@ def install_plan(target, home, codex_home, root=ROOT):
         "codex": (codex_home / "AGENTS.md", home / ".agents/skills"),
         "claude": (home / ".claude/CLAUDE.md", home / ".claude/skills"),
     }
-    for client in ("codex", "claude"):
-        if target not in (client, "both"):
+    dsh_home = Path(os.environ.get("DSH_HOME") or home / ".dsh").expanduser()
+    locations["dsh"] = (dsh_home / "AGENTS.md", dsh_home / "skills")
+    for client in ("codex", "claude", "dsh"):
+        if target != client and target != "all" and not (target == "both" and client in ("codex", "claude")):
             continue
         rules, skills = locations[client]
         plan.append((root / "rules/global.md", rules))
@@ -121,7 +123,7 @@ def main(argv=None):
     subs = parser.add_subparsers(dest="command", required=True)
     subs.add_parser("validate")
     install = subs.add_parser("install")
-    install.add_argument("--target", choices=("codex", "claude", "both"), default="both")
+    install.add_argument("--target", choices=("codex", "claude", "dsh", "both", "all"), default="both")
     install.add_argument("--apply", action="store_true")
     project = subs.add_parser("init-project")
     project.add_argument("--project", type=Path, required=True)

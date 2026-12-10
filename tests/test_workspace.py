@@ -57,6 +57,15 @@ class WorkspaceTests(unittest.TestCase):
         self.assertTrue((self.home / "custom/AGENTS.md").is_file())
         self.assertFalse((self.home / ".claude").exists())
 
+    def test_dsh_install(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"DSH_HOME": str(self.home / "dsh-custom")}):
+            plan = install_plan("dsh", self.home, self.home / ".codex")
+        self.assertEqual(copy_plan(plan, True), 0)
+        self.assertTrue((self.home / "dsh-custom/AGENTS.md").is_file())
+        self.assertTrue((self.home / "dsh-custom/skills/portable-memory/SKILL.md").is_file())
+        self.assertFalse((self.home / ".codex").exists())
+
     def test_invalid_skill_metadata(self):
         skills = self.home / "skills/wrong"
         skills.mkdir(parents=True)

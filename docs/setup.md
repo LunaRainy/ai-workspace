@@ -35,3 +35,9 @@ CODEX_HOME 已设置时，Codex 常驻规则使用该目录。若只安装某个
 - [Codex 配置](https://developers.openai.com/docs/config-file/config-basic)
 - [Claude Code Skills](https://code.claude.com/docs/en/skills)
 - [Claude Code MCP](https://code.claude.com/docs/en/mcp)
+
+## DeepSeek Harness (DSH)
+
+`python scripts/workspace.py install --target dsh` 预览；加 `--apply` 安装。目标为 `$DSH_HOME/AGENTS.md` 与 `$DSH_HOME/skills/`，默认 ~/.dsh。both 仍仅表示 Codex + Claude Code；all 包含 DSH。已有不同内容时人工合并，不自动覆盖。
+
+参考 [官方指令加载](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/context/agent-instructions/README.md) 和 [Skills 发现规则](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/skills.md)。使用 DSH 自身的设置配置供应商、模型、权限与 MCP；不要复制订阅凭据。安装后在新会话检查 AGENTS.md 与四套 Skill，实际客户端加载需要本机验证。

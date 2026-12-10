@@ -1,6 +1,6 @@
 # AI Workspace
 
-个人 AI 工作流基础设施，面向 Codex、Claude Code 和 ChatGPT。集中维护长期规则、可复用技能、项目上下文、工程工作流及验证方法。
+个人 AI 工作流基础设施，面向 DSH、Codex、Claude Code 和 ChatGPT。集中维护长期规则、可复用技能、项目上下文、工程工作流及验证方法。
 
 ## 快速开始
 
@@ -62,3 +62,18 @@ python scripts/workspace.py init-project --project /path/to/project --apply
 python scripts/workspace.py validate
 python -m unittest discover -s tests -v
 ```
+
+## 从 ChatGPT / Codex 迁移到 DSH
+
+优先阅读 [迁移手册](docs/migration.md)。现有全局规则与 Skill 可直接安装到 DSH；原始对话使用独立的本地 SQLite 归档，不写入 Git，也不依赖模型 API。
+
+```sh
+python scripts/workspace.py install --target dsh
+python scripts/workspace.py install --target dsh --apply
+python scripts/archive.py import-chatgpt /path/to/conversations.json
+python scripts/archive.py stats
+python scripts/archive.py search "关键词"
+python scripts/archive.py init-memory
+```
+
+默认私有数据目录为 ~/.ai-workspace，可通过 AI_WORKSPACE_HOME 指定仓库之外的目录。历史搜索为本地子串匹配；不会自动把全部聊天注入模型。使用 [记忆管理 Skill](skills/portable-memory/SKILL.md) 按需检索并维护经确认的记忆。
