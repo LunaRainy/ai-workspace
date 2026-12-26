@@ -9,6 +9,11 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+PORTABLE_FILES = (
+    "scripts/archive.py", "scripts/session.py",
+    "memory/templates/profile.md", "memory/templates/preferences.md",
+    "memory/templates/projects.md", "memory/templates/candidates.md",
+)
 
 
 def validate(root=ROOT):
@@ -54,13 +59,14 @@ def validate(root=ROOT):
         "context/templates/AGENTS.md", "context/templates/CLAUDE.md",
         "context/templates/project.md", "context/templates/state.md",
         "context/templates/decisions.md", "context/templates/handoff.md",
+        "skills/portable-memory/SKILL.md", "workflows/handoff.md", *PORTABLE_FILES,
     ):
         if not (root / name).is_file():
             errors.append(f"Missing {name}")
     return errors
 
 
-def install_plan(target, home, codex_home, root=ROOT):
+def install_plan(target, home, codex_home, root=ROOT, *, skills_only=False):
     plan = []
     locations = {
         "codex": (codex_home / "AGENTS.md", home / ".agents/skills"),
@@ -72,10 +78,14 @@ def install_plan(target, home, codex_home, root=ROOT):
         if target != client and target != "all" and not (target == "both" and client in ("codex", "claude")):
             continue
         rules, skills = locations[client]
-        plan.append((root / "rules/global.md", rules))
+        if not skills_only:
+            plan.append((root / "rules/global.md", rules))
         for path in sorted((root / "skills").rglob("*")):
             if path.is_file() and not any(part.startswith(".") or part == "__pycache__" for part in path.relative_to(root / "skills").parts):
                 plan.append((path, skills / path.relative_to(root / "skills")))
+        # Preserve the scripts' relative paths to the blank templates. Never copy live data.
+        for relative in PORTABLE_FILES:
+            plan.append((root / relative, skills / "portable-memory" / relative))
     return plan
 
 
@@ -124,6 +134,7 @@ def main(argv=None):
     subs.add_parser("validate")
     install = subs.add_parser("install")
     install.add_argument("--target", choices=("codex", "claude", "dsh", "both", "all"), default="both")
+    install.add_argument("--skills-only", action="store_true", help="Skip global instruction files")
     install.add_argument("--apply", action="store_true")
     project = subs.add_parser("init-project")
     project.add_argument("--project", type=Path, required=True)
@@ -139,7 +150,8 @@ def main(argv=None):
     if args.command == "install":
         home = Path.home()
         codex_home = Path(os.environ.get("CODEX_HOME") or home / ".codex").expanduser()
-        return copy_plan(install_plan(args.target, home, codex_home), args.apply)
+        plan = install_plan(args.target, home, codex_home, skills_only=args.skills_only)
+        return copy_plan(plan, args.apply)
     try:
         return copy_plan(project_plan(args.project.expanduser().resolve()), args.apply)
     except ValueError as exc:
@@ -148,4 +160,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

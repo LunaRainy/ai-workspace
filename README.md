@@ -1,22 +1,47 @@
 # AI Workspace
 
-个人 AI 工作流基础设施，面向 DSH、Codex、Claude Code 和 ChatGPT。集中维护长期规则、可复用技能、项目上下文、工程工作流及验证方法。
+在 Codex、Claude Code 和 DSH 之间接续同一个项目。开工时核对上次进度和当前 Git 状态，收工时留下验证结果、待办和下一步。ChatGPT 可手动使用经检查的交接摘要。
 
-## 快速开始
+## 先跑一次交接
 
-需要 Git 和 Python 3.11+。Windows PowerShell、Linux、macOS 均可使用 Python 安装器。
+需要 Git 和 Python 3.11+，只用标准库。下面以本仓库为示例，无需配置模型或安装技能。
 
 ```sh
 git clone https://github.com/LunaRainy/ai-workspace.git
 cd ai-workspace
 python scripts/workspace.py validate
-python scripts/workspace.py install --target both
-python scripts/workspace.py install --target both --apply
+python scripts/session.py resume --project .
+python scripts/session.py handoff --project . --task "熟悉工作流" --done "查看项目状态" --next "运行单元测试"
 ```
 
-默认只预览；加 --apply 才写入。已有不同内容的文件会保留，并返回非零状态；不会覆盖全局配置。安装后新建 Agent 会话，检查技能列表及指令是否生效。
+最后一条只打印交接草稿。检查后在该命令末尾加 `--apply` 保存，再运行 `resume` 就能看到刚才的记录。实际使用时把 `.` 换成目标项目根目录。用 `--check` 记录执行过的命令和结果，用 `--pending` 标记未验证项。
 
-Windows 若 python 不可用，尝试 py -3；Linux/macOS 可使用 python3。WSL 和 Windows 使用各自的 HOME，分别安装。
+交接默认保存在仓库外的 `~/.ai-workspace/handoffs/`，同一路径的项目可跨客户端读取。脚本只在本地处理，输出可能包含私有文字，分享前请检查。[完整示例和限制](workflows/handoff.md)
+
+## 选择安装方式
+
+已经有自己的全局指令时，建议只安装四套技能及配套脚本。
+
+```sh
+python scripts/workspace.py install --target codex --skills-only
+python scripts/workspace.py install --target codex --skills-only --apply
+```
+
+目标可选 `codex`、`claude`、`dsh`、`both`（Codex 和 Claude Code）或 `all`（三者）。去掉 `--skills-only` 会同时安装仓库的全局规则。默认预览，加 `--apply` 才写入。已有不同内容的文件会保留并报告冲突，其他缺失文件仍可创建。安装后在新会话验证技能是否可用。
+
+Windows 若 python 不可用，尝试 py -3。Linux/macOS 可使用 python3。WSL 和 Windows 使用各自的 HOME，分别安装。
+
+## 日常使用
+
+| 场景 | 可以直接交给助手的请求 | 参考 |
+| --- | --- | --- |
+| 开工 | 用 portable-memory 恢复当前项目，核对上次交接和 Git 差异，再继续第一项待办。 | [跨会话交接](workflows/handoff.md) |
+| 改代码 | 先复现失败，解释根因，做最小修复并跑回归。列出实际命令和结果。 | [工程开发](workflows/development.md) |
+| 调板 | 分开列出已有证据和假设，设计能区分原因的测量，注明哪些还没上板。 | [嵌入式调试](workflows/embedded-debug.md) |
+| 选方案 | 按接口、延迟、资源占用和维护成本比较方案，标注来源和待测项。 | [技术研究](workflows/research.md) |
+| 收工 | 预览本次交接，写明改动、验证结果、阻塞和下一步，暂不保存。 | [交接命令](workflows/handoff.md) |
+
+安装位置、MCP 注册方法及 ChatGPT 手动使用方式见 [客户端指南](docs/setup.md)。如何控制上下文体积、迭代工作流和评估效果见 [维护指南](docs/maintenance.md)。
 
 ## 仓库导航
 
@@ -29,8 +54,8 @@ Windows 若 python 不可用，尝试 py -3；Linux/macOS 可使用 python3。WS
 | [workflows/](workflows/) | 开发、调试、研究、交接流程 |
 | [mcp/](mcp/) | MCP 接入示例及权限说明 |
 | [evals/](evals/) | 人工行为评估用例 |
-| [scripts/](scripts/) | 安装、初始化、验证工具 |
-| [tests/](tests/) | 安装器和验证器测试 |
+| [scripts/](scripts/) | 安装、项目初始化、交接、归档和验证工具 |
+| [tests/](tests/) | 脚本回归和隔离安装测试 |
 | [docs/](docs/) | 客户端安装与维护指南 |
 
 ## 建立新项目的上下文
@@ -41,16 +66,6 @@ python scripts/workspace.py init-project --project /path/to/project --apply
 ```
 
 生成 AGENTS.md、CLAUDE.md 及 docs/ai/ 下的项目背景、当前状态、决策记录和交接模板。已有文件保留。填入真实的构建命令、目标平台、验收方式和当前任务，不要把占位符当成事实。
-
-## 日常使用
-
-1. 开始任务前读取项目规则、当前状态和相关 Skill。
-2. 使用 MCP 获取缺失资料或执行授权操作；普通文件和终端任务优先使用客户端现有工具。
-3. 按工作流执行、验证、记录结论。
-4. 将跨会话需要的事实写入项目上下文，将反复出现的操作沉淀为 Skill 或确定性脚本。
-5. 结束后保存交接记录，下一次会话从记录和 Git 状态恢复。
-
-安装位置、MCP 注册方法及 ChatGPT 手动使用方式见 [客户端指南](docs/setup.md)。如何控制上下文体积、迭代工作流和评估效果见 [维护指南](docs/maintenance.md)。
 
 ## 安全与边界
 

@@ -1,10 +1,12 @@
+from contextlib import closing, redirect_stderr
+import io
 import json
 from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
 import zipfile
-from scripts.archive import ROOT, connect, data_home, import_conversations, init_memory, load_export, search
+from scripts.archive import ROOT, connect, data_home, import_conversations, init_memory, load_export, main, search
 
 
 def fixture():
@@ -53,12 +55,37 @@ class ArchiveTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             data_home(ROOT/"private")
 
+    def test_queries_do_not_create_archive(self):
+        missing = self.home / "wrong-home"
+        for args in (["stats"], ["search", "调试"], ["show", "version"]):
+            with self.subTest(args=args), redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main(["--home", str(missing), *args]), 1)
+                self.assertIn("Archive not found", err.getvalue())
+                self.assertFalse(missing.exists())
+
+    def test_read_only_connection(self):
+        home = self.home / "空间 #1"
+        with closing(connect(home)) as cx:
+            import_conversations(cx, [fixture()])
+        with closing(connect(home, read_only=True)) as cx:
+            self.assertEqual(len(search(cx, "检查 DMA")), 1)
+            with self.assertRaises(sqlite3.OperationalError):
+                cx.execute("INSERT INTO conversations(version, raw_json) VALUES('x', '{}')")
+
     def test_init_memory_preserves_existing(self):
         init_memory(self.home)
         p=self.home/"memory/profile.md"
         p.write_text("confirmed",encoding="utf-8")
         init_memory(self.home)
         self.assertEqual(p.read_text(encoding="utf-8"),"confirmed")
+
+    def test_init_memory_rejects_nested_git(self):
+        folder = self.home / "memory"
+        folder.mkdir()
+        (folder / ".git").touch()
+        with self.assertRaises(ValueError):
+            init_memory(self.home)
+        self.assertFalse((folder / "profile.md").exists())
 
 
 if __name__ == "__main__":

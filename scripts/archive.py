@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Local, provider-neutral ChatGPT conversation archive. Python 3.11+, no network."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -18,6 +19,14 @@ def data_home(value=None):
     if path == ROOT or ROOT in path.parents or any((p / ".git").exists() for p in (path, *path.parents)):
         raise ValueError("Private data must be outside Git worktrees")
     return path
+
+
+def private_folder(home, *parts):
+    """Keep child directories inside the selected private store, even through links."""
+    folder = home.resolve().joinpath(*parts)
+    if data_home(folder) != folder:
+        raise ValueError("Refusing redirected private directory")
+    return folder
 
 
 def load_export(path):
@@ -38,11 +47,15 @@ def load_export(path):
     return data
 
 
-def connect(home):
-    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+def connect(home, *, read_only=False):
     db = home / "archive.sqlite3"
     if db.is_symlink():
         raise ValueError("Refusing symlink database")
+    if read_only:
+        if not db.is_file():
+            raise ValueError("Archive not found. Check --home or AI_WORKSPACE_HOME, or run import-chatgpt first")
+        return sqlite3.connect(db.absolute().as_uri() + "?mode=ro", uri=True)
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
     cx = sqlite3.connect(db)
     cx.execute("PRAGMA foreign_keys=ON")
     cx.executescript("""
@@ -106,14 +119,18 @@ def search(cx, query, limit=10):
 
 
 def init_memory(home):
-    folder = home / "memory"
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder = private_folder(home, "memory")
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder.mkdir(mode=0o700, exist_ok=True)
     for name in ("profile.md", "preferences.md", "projects.md", "candidates.md"):
         source = ROOT / "memory/templates" / name
         target = folder / name
+        if target.is_symlink():
+            raise ValueError("Refusing symlink memory file")
+        data = source.read_bytes()
         try:
             with target.open("xb") as f:
-                f.write(source.read_bytes())
+                f.write(data)
         except FileExistsError:
             continue
 
@@ -139,7 +156,7 @@ def main(argv=None):
             print("Memory templates ready (existing files preserved)")
             return 0
         data = load_export(args.export) if args.cmd == "import-chatgpt" else None
-        with connect(home) as cx:
+        with closing(connect(home, read_only=args.cmd != "import-chatgpt")) as cx:
             if args.cmd == "import-chatgpt":
                 added, skipped = import_conversations(cx, data)
                 print(json.dumps(dict(added=added, unchanged=skipped)))
@@ -162,4 +179,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

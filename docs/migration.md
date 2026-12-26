@@ -8,6 +8,7 @@
 | 原始 ChatGPT 导出 | 用户私有目录/加密备份 | 原件保持不变 |
 | 对话索引 | AI_WORKSPACE_HOME/archive.sqlite3 | 本地无 API 检索 |
 | 已审核个人记忆 | AI_WORKSPACE_HOME/memory/ | 可读 Markdown |
+| 本地会话交接 | AI_WORKSPACE_HOME/handoffs/ | 按项目路径分组的明文 JSON，换路径需核对归属 |
 | Codex / DSH 原生会话 | 各自客户端数据目录 | 独立备份；不猜测内部格式 |
 | 项目状态 | 项目 docs/ai/ | 项目内交接，遵守保密要求 |
 
@@ -23,8 +24,8 @@
    python scripts/archive.py show VERSION_SHA256
    python scripts/archive.py init-memory
    ```
-3. 核对对话数，抽查早期、近期、分支会话。将本人确认的背景和偏好整理进 memory 下的 Markdown；不要直接将全部历史或未审核摘要作为系统提示词。搜索是子串匹配，并非向量检索，中文可用空格分隔关键词。
-4. 安装 DSH 官方版本，先配置 API、权限和模型，再运行 `python scripts/workspace.py install --target dsh` 预览，确认后追加 `--apply`。若规则冲突，人工合并。新会话测试四套 Skills。告诉 Agent 本仓库绝对路径以便调用归档工具；让它按需读取已确认的本地记忆。
+3. 核对对话数，抽查早期、近期、分支会话。将本人确认的背景和偏好整理进 memory 下的 Markdown，避免将全部历史或未审核摘要直接作为系统提示词。搜索使用子串匹配，中文可用空格分隔关键词。`stats`、`search` 和 `show` 只读已有数据库。看到 `Archive not found` 时先检查 `--home` 或 `AI_WORKSPACE_HOME`，尚未导入时再执行 `import-chatgpt`。搜索成功返回 `[]` 表示当前库里没有匹配项。
+4. 安装 DSH 官方版本，先配置 API、权限和模型，再运行 `python scripts/workspace.py install --target dsh` 预览，确认后追加 `--apply`。可加 `--skills-only` 保留自己的全局规则。新会话测试四套 Skills。通过安装器部署的 portable-memory 已包含归档与[交接工具](../workflows/handoff.md)，让 Agent 按需读取已确认的本地记忆。
 5. 对现有 Codex 项目使用原有 AGENTS.md 和 docs/ai/ 交接模板。记录当前分支、提交、未提交修改、构建/测试命令、已验证结果、未决事项。不要将公司仓库或凭据复制到公开仓库。
 6. DSH 默认在 ~/.dsh（或 DSH_HOME）保存自身资料。按实际版本确认原生会话与凭据位置；停止客户端后做加密备份，避免复制运行中的数据库。DSH 记忆插件可作为后续增强，先检查源码、权限、上传行为及实际数据目录再启用。此仓库不自动安装第三方插件或启用 MCP。
 7. 手工重建仍有价值的自动化任务和连接器；先使用只读权限。定时任务不能依赖未运行的本地进程。保留原订阅直到验收完成。
